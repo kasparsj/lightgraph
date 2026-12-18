@@ -587,12 +587,15 @@ void State::updateLight(RuntimeLight* light, uint16_t listSlot) {
     }
     // todo: perhaps it's OK to always retrieve pixels
     if (light->list->behaviour != NULL && (light->list->behaviour->renderSegment() || light->list->behaviour->fillEase())) {
-      ColorRGB color = light->getPixelColor().dim(centeredCoverage);
-      uint16_t numPixels = light->writePixels(renderPixelScratch.data(), renderPixelScratch.size());
-      if (numPixels > 0) {
-        for (uint16_t k=1; k<numPixels+1; k++) {
-          setPixels(renderPixelScratch[k], color, light->list);
+      const bool randomColor = light->list->behaviour->randomColor();
+      const uint16_t numPixels = light->writePixels(renderPixelScratch.data(), renderPixelScratch.size());
+      ColorRGB color;
+      for (uint16_t k = 1; k <= numPixels; ++k) {
+        const uint16_t pixel = renderPixelScratch[k];
+        if (k == 1 || randomColor) {
+          color = light->getPixelColorAt(pixel).dim(centeredCoverage);
         }
+        setPixels(pixel, color, light->list);
       }
     }
     else if (light->pixel1 >= 0) {

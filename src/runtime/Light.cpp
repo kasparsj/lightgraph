@@ -35,11 +35,13 @@ ColorRGB Light::getPixelColor() const {
     return getPixelColorAt(pixel1);
 }
 
-ColorRGB Light::getPixelColorAt(int16_t /*pixel*/) const {
-    if (brightness == 255) {
-        return color;
+ColorRGB Light::getPixelColorAt(int16_t pixel) const {
+    ColorRGB sample = color;
+    const Behaviour* behaviour = getBehaviour();
+    if (pixel >= 0 && behaviour && behaviour->randomColor()) {
+        sample.setRandom();
     }
-    return color.dim(brightness);
+    return brightness == 255 ? sample : sample.dim(brightness);
 }
 
 void Light::nextFrame() {

@@ -659,6 +659,48 @@ int main() {
         }
     }
 
+    // One linked light fills the entire gap, so one random draw per light is insufficient.
+    for (bool randomize : {false, true}) {
+        Line line(30);
+        State state(line);
+        state.lightLists[0]->visible = false;
+        EmitParams params(L_BOUNCE, 1.0f, 0x00FF00);
+        params.setLength(2);
+        params.linked = true;
+        params.behaviourFlags = B_FILL_EASE | (randomize ? B_RANDOM_COLOR : 0);
+        const int8_t index = state.emit(params);
+        if (index < 0) {
+            return fail("Unable to emit linked lights for fill color test");
+        }
+        LightList& list = *state.lightLists[index];
+        list[0]->pixel1 = 2;
+        RuntimeLight* light = list[1];
+        light->owner = list[0]->owner;
+        light->pixel1 = 18;
+        light->brightness = 128;
+        state.updateLight(light, 1);
+
+        const ColorRGB green = ColorRGB(0, 255, 0).dim(128);
+        const ColorRGB first = state.getPixel(3);
+        bool varied = false;
+        for (uint16_t pixel = 3; pixel <= 18; ++pixel) {
+            const ColorRGB color = state.getPixel(pixel);
+            if (!randomize && color.get() != green.get()) {
+                return fail("Unflagged fill should stay dimmed green");
+            }
+            if (color.R > 128 || color.G > 128 || color.B > 128) {
+                return fail("Fill color exceeded light brightness");
+            }
+            varied |= color.get() != first.get() && (color.R != 0 || color.B != 0);
+        }
+        if (randomize && !varied) {
+            return fail("B_RANDOM_COLOR should vary within one linked fill");
+        }
+        if (light->getColor().get() != 0x00FF00) {
+            return fail("Rendering should preserve the stored green color");
+        }
+    }
+
     // Recoloring an active list should refresh both palette metadata and live light colors.
     {
         Line line(LINE_PIXEL_COUNT);
