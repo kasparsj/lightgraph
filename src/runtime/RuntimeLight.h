@@ -22,6 +22,12 @@ class RuntimeLight
 
     uint16_t idx;
     uint8_t maxBri;
+  private:
+    friend class Owner;
+    enum class Routing : uint8_t { Idle, Updating, Forwarded };
+    Routing routing = Routing::Idle;
+
+  public:
     LightList *list;
     Port *inPort = 0;
     Port *outPort = 0;

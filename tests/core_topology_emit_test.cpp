@@ -498,6 +498,43 @@ int main() {
         }
     }
 
+    // Each lap visits a connection and two intersections via a zero-length bridge.
+    {
+        Line line(30);
+        State state(line);
+        const int index = findPhysicalConnectionIndex(line);
+        if (index < 0) return fail("Missing connection for long traversal");
+        line.getModel(L_DEFAULT)->setRoutingStrategy(RoutingStrategy::Deterministic);
+        EmitParams params(L_DEFAULT, 1.0f, 0x00CC00);
+        params.setLength(1);
+        params.behaviourFlags = B_EMIT_FROM_CONN;
+        params.from = static_cast<int8_t>(index);
+        const int8_t listIndex = state.emit(params);
+        if (listIndex < 0) return fail("Long traversal emit failed");
+        advanceFrame(state);
+        RuntimeLight* light = state.lightLists[listIndex]->lights[0];
+        Connection* connection = line.getConnection(static_cast<uint8_t>(index), GROUP1);
+        const float lap = static_cast<float>(connection->numLeds + 2);
+        auto route = [&](float position) {
+            light->isExpired = false;
+            light->setOutPort(connection->fromPort, static_cast<int8_t>(connection->from->id));
+            light->position = position;
+            connection->add(light);
+        };
+        // 341 laps plus the final render uses the entire 1024-visit budget.
+        route(341 * lap + 5.25f);
+        if (light->isExpired || light->owner != connection || light->position != 5.25f ||
+            light->pixel1 != static_cast<int16_t>(connection->getPixel(5))) {
+            return fail("Long traversal lost its residual position or rendered pixel");
+        }
+        for (float position : {341 * lap + connection->numLeds, 1e30f}) {
+            route(position);
+            if (!light->isExpired || light->owner != nullptr || light->pixel1 != -1) {
+                return fail("Over-budget or non-progressing light must expire");
+            }
+        }
+    }
+
     // Fractional connection rendering should either split across neighboring LEDs or remain snapped
     // in compatibility builds.
     {
