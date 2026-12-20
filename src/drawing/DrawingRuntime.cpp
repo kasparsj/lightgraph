@@ -425,6 +425,13 @@ DrawingResult DrawingRuntime::control(const DrawingControl& value,
         impl_->drawingMode = desired;
     }
     if (value.hasVisible) {
+        // stopAll expires the persistent background rather than removing it.
+        // An explicit enable must revive it before the next render pass.
+        if (value.visible && impl_->background.lifeMillis < INFINITE_DURATION &&
+            impl_->background.lifeMillis <= impl_->background.runtimeContext().nowMillis) {
+            impl_->background.setDuration(INFINITE_DURATION);
+            changed = true;
+        }
         changed = changed || impl_->background.visible != value.visible;
         impl_->background.visible = value.visible;
     }

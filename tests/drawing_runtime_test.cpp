@@ -109,6 +109,43 @@ void checkVisibilityMutationsAdvanceRevision() {
     CHECK_EQ(state.drawing().status().revision, initial + 2);
 }
 
+void checkVisibilityRevivesStoppedBackground() {
+    Heptagon919 object;
+    RuntimeState state(object);
+    DrawingRuntime& drawing = state.drawing();
+    object.setNowMillis(100);
+    CHECK_EQ(drawing.setFill(0xFF0000), DrawingResult::Applied);
+    CHECK_EQ(drawing.setEnabled(true), DrawingResult::Applied);
+    state.stopAll();
+    object.setNowMillis(101);
+    state.update();
+    CHECK(!drawing.status().visible);
+    CHECK_EQ(drawing.setVisible(true), DrawingResult::Applied);
+    state.update();
+    CHECK(drawing.status().visible);
+    CHECK_EQ(state.getPixel(0).get(), 0xFF0000u);
+    object.setNowMillis(200);
+    state.update();
+    CHECK(drawing.status().visible);
+    CHECK_EQ(drawing.setVisible(true), DrawingResult::NoChange);
+
+    // Explicit enable also revives a stop before the next render hides it.
+    state.stopAll();
+    CHECK_EQ(drawing.setVisible(true), DrawingResult::Applied);
+    object.setNowMillis(201);
+    state.update();
+    CHECK(drawing.status().visible);
+
+    // A running finite lifetime is preserved, and hiding does not revive it.
+    state.lightLists[0]->setDuration(10);
+    const auto expiry = state.lightLists[0]->lifeMillis;
+    CHECK_EQ(drawing.setVisible(true), DrawingResult::NoChange);
+    CHECK_EQ(state.lightLists[0]->lifeMillis, expiry);
+    object.setNowMillis(220);
+    CHECK_EQ(drawing.setVisible(false), DrawingResult::Applied);
+    CHECK_EQ(state.lightLists[0]->lifeMillis, expiry);
+}
+
 void checkSceneRenderingAndRotation() {
     Heptagon919 object;
     RuntimeState state(object);
@@ -715,6 +752,7 @@ void checkCanonicalizationAndQueuedHandlePrecedence() {
 int main() {
     checkCanonicalizationAndQueuedHandlePrecedence();
     checkDefaultsModesAndRevision();
+    checkVisibilityRevivesStoppedBackground();
     checkDefaultBlackActivation();
     checkVisibilityMutationsAdvanceRevision();
     checkSceneRenderingAndRotation();
