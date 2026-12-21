@@ -260,6 +260,37 @@ void checkBandStripeThresholds(Heptagon& object) {
     CHECK(drawing.mode() == DrawingMode::Palette);
 }
 
+void checkQueuedClearOrdering() {
+    Heptagon919 object;
+    RuntimeState state(object);
+    auto& drawing = state.drawing();
+    DrawingScene scene;
+    scene.rgb1 = 0x123456;
+    DrawingHandle before, after;
+    CHECK_EQ(drawing.queueScene(scene, before), DrawingResult::Applied);
+    drawing.cancelPending();
+    CHECK_EQ(drawing.queueScene(scene, after), DrawingResult::Applied);
+    CHECK_EQ(drawing.applyQueued(before), DrawingResult::Stale);
+    CHECK_EQ(drawing.applyQueuedClear(), DrawingResult::NoChange);
+    CHECK_EQ(drawing.applyQueued(after), DrawingResult::Applied);
+    CHECK_EQ(drawing.scene().rgb1, scene.rgb1);
+
+    DrawingRuntime::ImageLease lease;
+    CHECK_EQ(drawing.leaseImage(1, 1, 1, lease), DrawingResult::Applied);
+    drawing.cancelPending();
+    CHECK(!drawing.validImageLease(lease));
+    CHECK_EQ(drawing.leaseImage(2, 1, 1, lease), DrawingResult::Applied);
+    CHECK_EQ(drawing.applyQueuedClear(), DrawingResult::Applied);
+    CHECK(drawing.validImageLease(lease));
+    std::memset(lease.bytes, 0x77, lease.size);
+    CHECK_EQ(drawing.submitImage(lease, &after), DrawingResult::Applied);
+    CHECK_EQ(drawing.applyQueuedClear(), DrawingResult::NoChange);
+    CHECK_EQ(drawing.applyQueued(after), DrawingResult::Applied);
+    CHECK_EQ(drawing.status().displayedFrameId, 2);
+    CHECK_EQ(drawing.clear(), DrawingResult::Applied);
+    CHECK_EQ(drawing.status().displayedFrameId, -1);
+}
+
 void checkGradientImageAndSourcePreservation() {
     Heptagon919 object;
     RuntimeState state(object);
@@ -784,6 +815,7 @@ int main() {
         Heptagon3024 object;
         checkBandStripeThresholds(object);
     }
+    checkQueuedClearOrdering();
     checkGradientImageAndSourcePreservation();
     checkCodecValidationAndAtomicity();
     checkMailboxesAndPreconditions();
