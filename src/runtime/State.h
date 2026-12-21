@@ -119,8 +119,6 @@ class State {
     bool setupBgChecked(uint8_t i);
     bool hasRequiredFrameBuffers() const;
     bool ready() const noexcept { return initializationResult == InitializationResult::Ready && hasRequiredFrameBuffers(); }
-    bool setLatvianFlag(int enabled);
-    bool configureLatvianFlag(float rotationDegrees, int64_t redRGB, int64_t whiteRGB);
     lightgraph::drawing::DrawingRuntime& drawing();
     const lightgraph::drawing::DrawingRuntime& drawing() const;
     void activateList(Owner* from, LightList *lightList, uint8_t emitOffset = 0, bool countTotals = true);

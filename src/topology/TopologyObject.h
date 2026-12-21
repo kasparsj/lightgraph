@@ -111,7 +111,6 @@ class TopologyObject {
     virtual ~TopologyObject();
 
     virtual bool supportsGeometry() const { return false; }
-    virtual bool supportsLatvianFlag() const { return false; }
     virtual std::unique_ptr<lightgraph::geometry::GeometryProvider> createGeometry();
     lightgraph::geometry::GeometryResult geometryCreationResult() const noexcept {
         return geometryCreationResult_;

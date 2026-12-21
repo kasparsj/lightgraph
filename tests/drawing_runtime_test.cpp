@@ -238,6 +238,26 @@ void checkBandStripeThresholds(Heptagon& object) {
         if (white) ++whitePixels;
     }
     CHECK(whitePixels > 0);
+
+    // Reorient and recolor the same band without revealing a hidden background.
+    drawing.setVisible(false);
+    scene.rotationDegrees = 90.0f;
+    scene.rgb1 = 0x123456;
+    scene.shapes[0].rgb = 0xABCDEF;
+    CHECK_EQ(drawing.replaceScene(scene), DrawingResult::Applied);
+    CHECK(!drawing.status().visible);
+    CHECK_EQ(drawing.setVisible(true), DrawingResult::Applied);
+    const auto top = nearestPixel(*geometry, 0.5, 0.18);
+    const auto left = nearestPixel(*geometry, 0.18, 0.5);
+    CHECK_EQ(drawing.layerColor(top).get(), 0xABCDEFu);
+    CHECK_EQ(drawing.layerColor(left).get(), 0x123456u);
+    scene.shapes[0].params[1] = -1.0f;
+    CHECK_EQ(drawing.replaceScene(scene), DrawingResult::Invalid);
+    CHECK_EQ(drawing.layerColor(top).get(), 0xABCDEFu);
+    scene.shapes[0].params[1] = 0.30f;
+    CHECK_EQ(drawing.replaceScene(scene), DrawingResult::Applied);
+    CHECK_EQ(drawing.setEnabled(false), DrawingResult::Applied);
+    CHECK(drawing.mode() == DrawingMode::Palette);
 }
 
 void checkGradientImageAndSourcePreservation() {

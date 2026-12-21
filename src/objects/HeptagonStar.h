@@ -40,7 +40,6 @@ class HeptagonStar : public TopologyObject {
     float getProgressOnStarSegment(uint8_t pathIndex, uint16_t pixel) const;
     uint16_t getPixelOnStarSegment(uint8_t pathIndex, float perc) const;
     bool supportsGeometry() const override { return true; }
-    bool supportsLatvianFlag() const override { return true; }
     std::unique_ptr<lightgraph::geometry::GeometryProvider> createGeometry() override;
     // todo: implement getXYZ
     

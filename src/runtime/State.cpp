@@ -165,24 +165,6 @@ const lightgraph::drawing::DrawingRuntime& State::drawing() const {
     return drawingRuntime_;
 }
 
-bool State::setLatvianFlag(int enabled) {
-    if ((enabled != 0 && enabled != 1) || !ready() || lightLists[0] == nullptr ||
-        !lightLists[0]->asBgLight() || (enabled == 1 && !object.supportsLatvianFlag())) {
-        return false;
-    }
-    return drawing().setLatvianFlag(enabled == 1);
-}
-
-bool State::configureLatvianFlag(float degrees, int64_t red, int64_t white) {
-    if (!ready() || lightLists[0] == nullptr || !object.supportsLatvianFlag() ||
-        red < 0 || red > 0xFFFFFF || white < 0 || white > 0xFFFFFF) {
-        return false;
-    }
-    auto* background = lightLists[0]->asBgLight();
-    return background && drawing().configureLatvianFlag(*background, degrees,
-        static_cast<uint32_t>(red), static_cast<uint32_t>(white));
-}
-
 uint8_t State::randomModel() {
   return static_cast<uint8_t>(floor(LG_RANDOM(static_cast<float>(object.models.size()))));
 }

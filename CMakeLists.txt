@@ -450,13 +450,6 @@ if(LIGHTGRAPH_CORE_BUILD_TESTS)
   endif()
   add_test(NAME lightgraph_core_heptagon_geometry COMMAND lightgraph_core_heptagon_geometry)
 
-  add_executable(lightgraph_core_latvian_flag tests/latvian_flag_test.cpp)
-  target_link_libraries(lightgraph_core_latvian_flag PRIVATE lightgraph::integration)
-  if(LIGHTGRAPH_CORE_ENABLE_STRICT_WARNINGS)
-    target_compile_options(lightgraph_core_latvian_flag PRIVATE ${LIGHTGRAPH_CORE_STRICT_WARNING_FLAGS})
-  endif()
-  add_test(NAME lightgraph_core_latvian_flag COMMAND lightgraph_core_latvian_flag)
-
   add_executable(
     lightgraph_core_drawing_runtime
     tests/drawing_runtime_test.cpp
