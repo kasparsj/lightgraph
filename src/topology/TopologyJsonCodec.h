@@ -421,116 +421,161 @@ inline bool parseTopologySnapshotFromJson(JsonObjectConst root, TopologySnapshot
   return true;
 }
 
-inline String serializeTopologySnapshotToJson(const TopologySnapshot& snapshot) {
-  String payload;
-  payload.reserve(16384);
+namespace topology_json_detail {
 
-  payload += "{\"schemaVersion\":";
-  payload += String(snapshot.schemaVersion);
-  payload += ",\"pixelCount\":";
-  payload += String(snapshot.pixelCount);
+inline bool appendChunk(String& output, const char* chunk) {
+  if (output.concat(chunk)) {
+    return true;
+  }
+  output = "";
+  return false;
+}
 
-  payload += ",\"intersections\":[";
+inline bool appendChunk(String& output, const String& chunk) {
+  if (output.concat(chunk)) {
+    return true;
+  }
+  output = "";
+  return false;
+}
+
+template <typename T>
+inline bool appendNumber(String& output, T value) {
+  const String encoded(value);
+  if (encoded.length() == 0) {
+    output = "";
+    return false;
+  }
+  return appendChunk(output, encoded);
+}
+
+}  // namespace topology_json_detail
+
+inline bool serializeTopologySnapshotToJson(const TopologySnapshot& snapshot, String& output) {
+  output = "";
+  if (!output.reserve(16384)) {
+    return false;
+  }
+
+#define TOPOLOGY_JSON_APPEND(value)                                \
+  do {                                                             \
+    if (!topology_json_detail::appendChunk(output, value)) {       \
+      return false;                                                \
+    }                                                              \
+  } while (false)
+#define TOPOLOGY_JSON_APPEND_NUMBER(value)                         \
+  do {                                                             \
+    if (!topology_json_detail::appendNumber(output, value)) {      \
+      return false;                                                \
+    }                                                              \
+  } while (false)
+
+  TOPOLOGY_JSON_APPEND("{\"schemaVersion\":");
+  TOPOLOGY_JSON_APPEND_NUMBER(snapshot.schemaVersion);
+  TOPOLOGY_JSON_APPEND(",\"pixelCount\":");
+  TOPOLOGY_JSON_APPEND_NUMBER(snapshot.pixelCount);
+
+  TOPOLOGY_JSON_APPEND(",\"intersections\":[");
   for (size_t i = 0; i < snapshot.intersections.size(); i++) {
-    if (i > 0) payload += ",";
+    if (i > 0) TOPOLOGY_JSON_APPEND(",");
     const TopologyIntersectionSnapshot& intersection = snapshot.intersections[i];
-    payload += "{\"id\":";
-    payload += String(intersection.id);
-    payload += ",\"numPorts\":";
-    payload += String(intersection.numPorts);
-    payload += ",\"topPixel\":";
-    payload += String(intersection.topPixel);
-    payload += ",\"bottomPixel\":";
-    payload += String(intersection.bottomPixel);
-    payload += ",\"group\":";
-    payload += String(intersection.group);
-    payload += ",\"allowEndOfLife\":";
-    payload += intersection.allowEndOfLife ? "true" : "false";
-    payload += ",\"allowEmit\":";
-    payload += intersection.allowEmit ? "true" : "false";
-    payload += "}";
+    TOPOLOGY_JSON_APPEND("{\"id\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(intersection.id);
+    TOPOLOGY_JSON_APPEND(",\"numPorts\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(intersection.numPorts);
+    TOPOLOGY_JSON_APPEND(",\"topPixel\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(intersection.topPixel);
+    TOPOLOGY_JSON_APPEND(",\"bottomPixel\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(intersection.bottomPixel);
+    TOPOLOGY_JSON_APPEND(",\"group\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(intersection.group);
+    TOPOLOGY_JSON_APPEND(",\"allowEndOfLife\":");
+    TOPOLOGY_JSON_APPEND(intersection.allowEndOfLife ? "true" : "false");
+    TOPOLOGY_JSON_APPEND(",\"allowEmit\":");
+    TOPOLOGY_JSON_APPEND(intersection.allowEmit ? "true" : "false");
+    TOPOLOGY_JSON_APPEND("}");
   }
-  payload += "]";
+  TOPOLOGY_JSON_APPEND("]");
 
-  payload += ",\"connections\":[";
+  TOPOLOGY_JSON_APPEND(",\"connections\":[");
   for (size_t i = 0; i < snapshot.connections.size(); i++) {
-    if (i > 0) payload += ",";
+    if (i > 0) TOPOLOGY_JSON_APPEND(",");
     const TopologyConnectionSnapshot& connection = snapshot.connections[i];
-    payload += "{\"fromIntersectionId\":";
-    payload += String(connection.fromIntersectionId);
-    payload += ",\"toIntersectionId\":";
-    payload += String(connection.toIntersectionId);
-    payload += ",\"group\":";
-    payload += String(connection.group);
-    payload += ",\"numLeds\":";
-    payload += String(connection.numLeds);
-    payload += "}";
+    TOPOLOGY_JSON_APPEND("{\"fromIntersectionId\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(connection.fromIntersectionId);
+    TOPOLOGY_JSON_APPEND(",\"toIntersectionId\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(connection.toIntersectionId);
+    TOPOLOGY_JSON_APPEND(",\"group\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(connection.group);
+    TOPOLOGY_JSON_APPEND(",\"numLeds\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(connection.numLeds);
+    TOPOLOGY_JSON_APPEND("}");
   }
-  payload += "]";
+  TOPOLOGY_JSON_APPEND("]");
 
-  payload += ",\"models\":[";
+  TOPOLOGY_JSON_APPEND(",\"models\":[");
   for (size_t i = 0; i < snapshot.models.size(); i++) {
-    if (i > 0) payload += ",";
+    if (i > 0) TOPOLOGY_JSON_APPEND(",");
     const TopologyModelSnapshot& model = snapshot.models[i];
-    payload += "{\"id\":";
-    payload += String(model.id);
-    payload += ",\"defaultWeight\":";
-    payload += String(model.defaultWeight);
-    payload += ",\"emitGroups\":";
-    payload += String(model.emitGroups);
-    payload += ",\"maxLength\":";
-    payload += String(model.maxLength);
-    payload += ",\"routingStrategy\":";
-    payload += String(static_cast<uint8_t>(model.routingStrategy));
-    payload += ",\"weights\":[";
+    TOPOLOGY_JSON_APPEND("{\"id\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(model.id);
+    TOPOLOGY_JSON_APPEND(",\"defaultWeight\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(model.defaultWeight);
+    TOPOLOGY_JSON_APPEND(",\"emitGroups\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(model.emitGroups);
+    TOPOLOGY_JSON_APPEND(",\"maxLength\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(model.maxLength);
+    TOPOLOGY_JSON_APPEND(",\"routingStrategy\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(static_cast<uint8_t>(model.routingStrategy));
+    TOPOLOGY_JSON_APPEND(",\"weights\":[");
 
     for (size_t j = 0; j < model.weights.size(); j++) {
-      if (j > 0) payload += ",";
+      if (j > 0) TOPOLOGY_JSON_APPEND(",");
       const TopologyPortWeightSnapshot& weight = model.weights[j];
-      payload += "{\"outgoingPortId\":";
-      payload += String(weight.outgoingPortId);
-      payload += ",\"defaultWeight\":";
-      payload += String(weight.defaultWeight);
-      payload += ",\"conditionals\":[";
+      TOPOLOGY_JSON_APPEND("{\"outgoingPortId\":");
+      TOPOLOGY_JSON_APPEND_NUMBER(weight.outgoingPortId);
+      TOPOLOGY_JSON_APPEND(",\"defaultWeight\":");
+      TOPOLOGY_JSON_APPEND_NUMBER(weight.defaultWeight);
+      TOPOLOGY_JSON_APPEND(",\"conditionals\":[");
 
       for (size_t k = 0; k < weight.conditionals.size(); k++) {
-        if (k > 0) payload += ",";
+        if (k > 0) TOPOLOGY_JSON_APPEND(",");
         const TopologyWeightConditionalSnapshot& conditional = weight.conditionals[k];
-        payload += "{\"incomingPortId\":";
-        payload += String(conditional.incomingPortId);
-        payload += ",\"weight\":";
-        payload += String(conditional.weight);
-        payload += "}";
+        TOPOLOGY_JSON_APPEND("{\"incomingPortId\":");
+        TOPOLOGY_JSON_APPEND_NUMBER(conditional.incomingPortId);
+        TOPOLOGY_JSON_APPEND(",\"weight\":");
+        TOPOLOGY_JSON_APPEND_NUMBER(conditional.weight);
+        TOPOLOGY_JSON_APPEND("}");
       }
-      payload += "]}";
+      TOPOLOGY_JSON_APPEND("]}");
     }
-    payload += "]}";
+    TOPOLOGY_JSON_APPEND("]}");
   }
-  payload += "]";
+  TOPOLOGY_JSON_APPEND("]");
 
-  payload += ",\"ports\":[";
+  TOPOLOGY_JSON_APPEND(",\"ports\":[");
   for (size_t i = 0; i < snapshot.ports.size(); i++) {
-    if (i > 0) payload += ",";
+    if (i > 0) TOPOLOGY_JSON_APPEND(",");
     const TopologyPortSnapshot& port = snapshot.ports[i];
     const bool isExternal = port.type == TopologyPortType::External;
-    payload += "{\"id\":";
-    payload += String(port.id);
-    payload += ",\"intersectionId\":";
-    payload += String(port.intersectionId);
-    payload += ",\"slotIndex\":";
-    payload += String(port.slotIndex);
-    payload += ",\"type\":\"";
-    payload += (isExternal ? "external" : "internal");
+    TOPOLOGY_JSON_APPEND("{\"id\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(port.id);
+    TOPOLOGY_JSON_APPEND(",\"intersectionId\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(port.intersectionId);
+    TOPOLOGY_JSON_APPEND(",\"slotIndex\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(port.slotIndex);
+    TOPOLOGY_JSON_APPEND(",\"type\":\"");
+    TOPOLOGY_JSON_APPEND(isExternal ? "external" : "internal");
     if (isExternal) {
-      payload += "\",\"portRole\":\"";
-      payload += (port.direction ? "outbound" : "inbound");
+      TOPOLOGY_JSON_APPEND("\",\"portRole\":\"");
+      TOPOLOGY_JSON_APPEND(port.direction ? "outbound" : "inbound");
     } else {
-      payload += "\",\"endpointRole\":\"";
-      payload += (port.direction ? "to" : "from");
+      TOPOLOGY_JSON_APPEND("\",\"endpointRole\":\"");
+      TOPOLOGY_JSON_APPEND(port.direction ? "to" : "from");
     }
-    payload += "\"";
-    payload += ",\"group\":";
-    payload += String(port.group);
+    TOPOLOGY_JSON_APPEND("\"");
+    TOPOLOGY_JSON_APPEND(",\"group\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(port.group);
 
     if (isExternal) {
       char macBuffer[18] = {0};
@@ -543,35 +588,46 @@ inline String serializeTopologySnapshotToJson(const TopologySnapshot& snapshot) 
                port.deviceMac[3],
                port.deviceMac[4],
                port.deviceMac[5]);
-      payload += ",\"deviceMac\":\"";
-      payload += macBuffer;
-      payload += "\"";
+      TOPOLOGY_JSON_APPEND(",\"deviceMac\":\"");
+      TOPOLOGY_JSON_APPEND(macBuffer);
+      TOPOLOGY_JSON_APPEND("\"");
       if (port.hasTargetPortId) {
-        payload += ",\"targetPortId\":";
-        payload += String(port.targetPortId);
+        TOPOLOGY_JSON_APPEND(",\"targetPortId\":");
+        TOPOLOGY_JSON_APPEND_NUMBER(port.targetPortId);
       }
       if (port.targetIntersectionId != TOPOLOGY_TARGET_INTERSECTION_UNSET) {
-        payload += ",\"targetIntersectionId\":";
-        payload += String(port.targetIntersectionId);
+        TOPOLOGY_JSON_APPEND(",\"targetIntersectionId\":");
+        TOPOLOGY_JSON_APPEND_NUMBER(port.targetIntersectionId);
       }
     }
-    payload += "}";
+    TOPOLOGY_JSON_APPEND("}");
   }
-  payload += "]";
+  TOPOLOGY_JSON_APPEND("]");
 
-  payload += ",\"gaps\":[";
+  TOPOLOGY_JSON_APPEND(",\"gaps\":[");
   for (size_t i = 0; i < snapshot.gaps.size(); i++) {
-    if (i > 0) payload += ",";
+    if (i > 0) TOPOLOGY_JSON_APPEND(",");
     const PixelGap& gap = snapshot.gaps[i];
-    payload += "{\"fromPixel\":";
-    payload += String(gap.fromPixel);
-    payload += ",\"toPixel\":";
-    payload += String(gap.toPixel);
-    payload += "}";
+    TOPOLOGY_JSON_APPEND("{\"fromPixel\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(gap.fromPixel);
+    TOPOLOGY_JSON_APPEND(",\"toPixel\":");
+    TOPOLOGY_JSON_APPEND_NUMBER(gap.toPixel);
+    TOPOLOGY_JSON_APPEND("}");
   }
-  payload += "]}";
+  TOPOLOGY_JSON_APPEND("]}");
 
-  return payload;
+#undef TOPOLOGY_JSON_APPEND_NUMBER
+#undef TOPOLOGY_JSON_APPEND
+
+  return true;
+}
+
+inline String serializeTopologySnapshotToJson(const TopologySnapshot& snapshot) {
+  String output;
+  if (!serializeTopologySnapshotToJson(snapshot, output)) {
+    output = "";
+  }
+  return output;
 }
 
 #endif  // PACKAGES_LIGHTGRAPH_SRC_TOPOLOGY_TOPOLOGYJSONCODEC_H_
