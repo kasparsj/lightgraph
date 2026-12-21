@@ -181,6 +181,10 @@ class DrawingRuntime {
     DrawingResult applyQueued(const DrawingHandle& handle);
     bool validQueued(const DrawingHandle& handle) const;
     void releaseQueued(const DrawingHandle& handle);
+    // Under the owner's lock, cancel prior reservations only after the clear
+    // enters its FIFO. Later arrivals must survive presentation of that clear.
+    void cancelPending();
+    DrawingResult applyQueuedClear();
     bool setGeneration(std::uint64_t generation);
     void reject(const char* reason);
     DrawingResult control(const DrawingControl& control,
@@ -225,6 +229,8 @@ class DrawingRuntime {
 
   private:
     friend class ::State;
+    DrawingResult applyControl(const DrawingControl& control,
+                               const DrawingPrecondition* precondition, bool queuedClear);
     class Impl;
     DrawingRuntime() = default;
     bool initialize(::TopologyObject& object, ::BgLight& background);

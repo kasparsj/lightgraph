@@ -690,6 +690,49 @@ void checkCustomProvider() {
     checkPoint(geometry->outline()[1], {0.25f, -0.5f});
 }
 
+void check3024OrphanStripBoundary() {
+    Heptagon3024 object;
+    const uint16_t firstStripCount = HEPTAGON3024_REAL_PIXEL_COUNT1;
+    CHECK_EQ(firstStripCount, 1582);
+    const uint16_t targets[] = {object.translateToLogicalPixel(firstStripCount),
+                                object.translateToLogicalPixel(firstStripCount + 1)};
+    CHECK_EQ(targets[0], 2736);
+    CHECK_EQ(targets[1], 2737);
+    std::vector<Connection*> removedConnections;
+    std::vector<Intersection*> removedIntersections;
+    for (unsigned group = 0; group < MAX_GROUPS; ++group) {
+        for (auto* connection : object.conn[group]) {
+            for (uint16_t index = 0; index < connection->numLeds; ++index) {
+                const auto pixel = connection->getPixel(index);
+                if (pixel == targets[0] || pixel == targets[1]) {
+                    removedConnections.push_back(connection);
+                    break;
+                }
+            }
+        }
+        for (auto* intersection : object.inter[group]) {
+            if (intersection->topPixel == targets[0] || intersection->topPixel == targets[1] ||
+                intersection->bottomPixel == targets[0] || intersection->bottomPixel == targets[1]) {
+                removedIntersections.push_back(intersection);
+            }
+        }
+    }
+    for (auto* connection : removedConnections) CHECK(object.removeConnection(connection));
+    for (auto* intersection : removedIntersections) CHECK(object.removeIntersection(intersection));
+    auto geometry = object.createGeometry();
+    CHECK(geometry != nullptr && geometry->refresh() == GeometryResult::Ready);
+    if (!geometry) return;
+    const auto& heptagon = static_cast<const HeptagonGeometry&>(*geometry);
+    unsigned targetsFound = 0;
+    for (const auto& assignment : heptagon.orphanAssignments()) {
+        if (assignment.pixel == targets[0] || assignment.pixel == targets[1]) {
+            ++targetsFound;
+            CHECK(object.translateToRealPixel(assignment.neighbor) >= firstStripCount);
+        }
+    }
+    CHECK_EQ(targetsFound, 2u);
+}
+
 void checkKnown3024OutputMismatch() {
     Heptagon3024 object;
     constexpr std::uint16_t configuredPhysicalCount = 1728;
@@ -712,7 +755,7 @@ int main() {
     }
     {
         Heptagon3024 object;
-        checkCoverage(object, 0, HEPTAGON3024_PHYSICAL_PIXEL_COUNT1);
+        checkCoverage(object, 0, HEPTAGON3024_REAL_PIXEL_COUNT1);
     }
     checkGeometryMath();
     checkTopologyReplacementInvalidatesGeometry();
@@ -726,12 +769,13 @@ int main() {
     }
     {
         Heptagon3024 object;
-        checkWarmRefreshReusesCoordinates(object, HEPTAGON3024_PHYSICAL_PIXEL_COUNT1);
+        checkWarmRefreshReusesCoordinates(object, HEPTAGON3024_REAL_PIXEL_COUNT1);
     }
     checkCountChangeAllocatesCoordinates();
     checkLateAdmissionDenialIsTransactional();
     checkCustomProvider();
     checkKnown3024OutputMismatch();
+    check3024OrphanStripBoundary();
 
     if (failures != 0) {
         std::cerr << failures << " heptagon geometry test(s) failed\n";

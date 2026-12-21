@@ -349,6 +349,23 @@ DrawingResult DrawingRuntime::replaceScene(const DrawingScene& value,
 
 DrawingResult DrawingRuntime::control(const DrawingControl& value,
                                       const DrawingPrecondition* precondition) {
+    return applyControl(value, precondition, false);
+}
+
+void DrawingRuntime::cancelPending() {
+    if (impl_)
+        impl_->invalidatePendingStorage();
+}
+
+DrawingResult DrawingRuntime::applyQueuedClear() {
+    DrawingControl value;
+    value.clear = true;
+    return applyControl(value, nullptr, true);
+}
+
+DrawingResult DrawingRuntime::applyControl(const DrawingControl& value,
+                                           const DrawingPrecondition* precondition,
+                                           bool queuedClear) {
     if (!impl_)
         return DrawingResult::Busy;
     if (!impl_->preconditionMatches(precondition))
@@ -402,20 +419,12 @@ DrawingResult DrawingRuntime::control(const DrawingControl& value,
         impl_->activeImageSlot = -1;
         impl_->displayedFrameId = -1;
         impl_->imageWidth = impl_->imageHeight = 0;
-        impl_->imageLeased = false;
-        impl_->leasedSlot = -1;
-        impl_->imageQueued = false;
-        impl_->imageQueuedSlot = -1;
-        ++impl_->imageSlotGeneration[0];
-        ++impl_->imageSlotGeneration[1];
-        for (int slot = 0; slot < 2; ++slot) {
-            impl_->sceneSlotOccupied[slot] = false;
-            ++impl_->sceneSlotGeneration[slot];
+        if (!queuedClear)
+            cancelPending();
+        if (!impl_->imageLeased && !impl_->imageQueued) {
+            impl_->images[0].reset();
+            impl_->images[1].reset();
         }
-    }
-    if (value.clear) {
-        impl_->images[0].reset();
-        impl_->images[1].reset();
     }
     impl_->sceneValue = next;
     impl_->source = nextSource;
