@@ -24,8 +24,8 @@ void checkColors(Heptagon& object, RuntimeState& state, float degrees,
     CHECK(geometry != nullptr);
     if (!geometry) return;
     constexpr double pi = 3.14159265358979323846;
-    const auto project = [degrees](auto point) {
-        const double angle = degrees * pi / 180.0;
+    const double angle = degrees * pi / 180.0;
+    const auto project = [angle](auto point) {
         return -std::sin(angle) * point.x + std::cos(angle) * point.y;
     };
     double minY = std::numeric_limits<double>::max();
