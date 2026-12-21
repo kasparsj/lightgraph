@@ -507,6 +507,81 @@ DrawingResult DrawingRuntime::removeShape(std::uint8_t id) {
     return replaceScene(next);
 }
 
+namespace {
+
+DrawingScene latvianFlagScene(float degrees, std::uint32_t red, std::uint32_t white) {
+    DrawingScene scene;
+    scene.rgb1 = red;
+    // The drawing scene transforms sample coordinates by the inverse rotation.
+    scene.rotationDegrees = normalizedDegrees(-degrees);
+    scene.shapeCount = 1;
+    auto& band = scene.shapes[0];
+    band.kind = DrawingShapeKind::Band;
+    band.id = 1;
+    band.rgb = white;
+    band.params = {0.5f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f};
+    return scene;
+}
+
+bool applied(DrawingResult result) {
+    return result == DrawingResult::Applied || result == DrawingResult::NoChange;
+}
+
+} // namespace
+
+bool DrawingRuntime::setLatvianFlag(bool enabled) {
+    if (!impl_)
+        return !enabled;
+
+    const auto& background = impl_->background;
+    const auto flag = latvianFlagScene(background.flagRotationDegrees_, background.flagRed_,
+                                       background.flagWhite_);
+    const bool flagScene = impl_->source == DrawingSource::Scene &&
+                           sameScene(flag, impl_->sceneValue);
+    if (!enabled)
+        return !flagScene || applied(setEnabled(false));
+
+    if (flagScene && mode() == DrawingMode::Drawing) {
+        if (!applied(refreshGeometry()))
+            return false;
+    } else {
+        if (!applied(replaceScene(flag)))
+            return false;
+        // A cached flag can survive disabling the drawing or a topology change.
+        // Refresh before activating it, leaving the palette selected on failure.
+        if (impl_->cacheGeometryRevision != impl_->geometry->sourceTopologyRevision() &&
+            !impl_->rasterizeScene(flag))
+            return false;
+    }
+
+    DrawingControl value;
+    value.hasEnabled = true;
+    value.enabled = true;
+    value.hasPlacement = true;
+    value.placement = DrawingPlacement::Background;
+    value.hasClipToContent = true;
+    value.clipToContent = false;
+    return applied(control(value));
+}
+
+bool DrawingRuntime::configureLatvianFlag(::BgLight& background, float degrees,
+                                          std::uint32_t red, std::uint32_t white) {
+    if (!finite(degrees) || !validRgb(red) || !validRgb(white))
+        return false;
+    const bool active = impl_ && mode() == DrawingMode::Drawing &&
+                        impl_->source == DrawingSource::Scene &&
+                        sameScene(latvianFlagScene(background.flagRotationDegrees_,
+                                                  background.flagRed_, background.flagWhite_),
+                                  impl_->sceneValue);
+    if (active && !applied(replaceScene(latvianFlagScene(degrees, red, white))))
+        return false;
+
+    background.flagRotationDegrees_ = normalizedDegrees(degrees);
+    background.flagRed_ = red;
+    background.flagWhite_ = white;
+    return true;
+}
+
 DrawingResult DrawingRuntime::setRotation(float degrees) {
     DrawingControl value;
     value.hasRotation = true;

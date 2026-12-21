@@ -6,6 +6,8 @@
 #include "LightList.h"
 #include "../Globals.h"
 
+namespace lightgraph::drawing { class DrawingRuntime; }
+
 /**
  * BgLight - A memory-efficient version of LightList specifically for background color
  *
@@ -139,6 +141,11 @@ public:
         offset = newPosition;
     }
 
+private:
+    friend class lightgraph::drawing::DrawingRuntime;
+    float flagRotationDegrees_ = 0.0f;
+    uint32_t flagRed_ = 0x9E1B34;
+    uint32_t flagWhite_ = 0xFFFFFF;
 };
 
 #endif  // PACKAGES_LIGHTGRAPH_SRC_RUNTIME_BGLIGHT_H_

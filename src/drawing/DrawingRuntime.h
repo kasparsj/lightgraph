@@ -225,6 +225,9 @@ class DrawingRuntime {
 
   private:
     friend class ::State;
+    bool setLatvianFlag(bool enabled);
+    bool configureLatvianFlag(::BgLight& background, float degrees, std::uint32_t red,
+                              std::uint32_t white);
     class Impl;
     DrawingRuntime() = default;
     bool initialize(::TopologyObject& object, ::BgLight& background);
