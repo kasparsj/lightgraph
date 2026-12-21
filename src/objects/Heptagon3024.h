@@ -18,7 +18,7 @@
 class Heptagon3024 : public HeptagonStar {
     
 public:
-    Heptagon3024() : HeptagonStar(HEPTAGON3024_PIXEL_COUNT, HEPTAGON3024_PHYSICAL_PIXEL_COUNT1) {
+    Heptagon3024() : HeptagonStar(HEPTAGON3024_PIXEL_COUNT, HEPTAGON3024_REAL_PIXEL_COUNT1) {
         Heptagon3024::setup();
     }
     
