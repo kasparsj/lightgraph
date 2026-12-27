@@ -98,6 +98,13 @@ current topology, including same-ID snapshot imports, rather than retaining
 intersection pointers. Logical pixel count stays fixed; Cross retains its two
 physical strip domains.
 
+A built-in Line reserves intersection ID 0 for the end and ID 1 for the
+start, matching the first Line created at boot. This lets a replacement
+Line load the saved topology while the original is still alive. Import
+preserves the saved IDs. A snapshot from an older process that assigned
+different endpoint IDs needs explicit role correction before drawing.
+Routing order and intermediate intersections do not identify endpoints.
+
 Edited endpoints and segment joins become interpolation anchors at the existing
 outline vertices. Cross crossing indices remain at `(0, 0)`. Pixels outside a
 span clamp to its endpoint; uncovered pixels use the nearest anchor within the
