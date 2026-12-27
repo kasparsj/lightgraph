@@ -22,8 +22,12 @@ void Line::setup() {
 
     // Add a bridge from last pixel to first
     Connection* bridge = addBridge(pixelCount-1, 0, GROUP1);
-    geometryStartId_ = bridge->to->id;
-    geometryEndId_ = bridge->from->id;
+    // A replacement Line can be constructed while the boot Line is still live.
+    // Its endpoints must have the same roles regardless of the global ID cursor.
+    bridge->from->id = geometryEndId_;
+    bridge->to->id = geometryStartId_;
+    if (Intersection::nextId <= geometryStartId_)
+        Intersection::nextId = geometryStartId_ + 1;
     
     // Add a physical connection with explicit numLeds to cover the full line
     Connection* lineConn = addConnection(new Connection(inter[0][1], inter[0][0], GROUP1, pixelCount-3));

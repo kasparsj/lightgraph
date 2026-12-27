@@ -5,6 +5,7 @@
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include <cstring>
 
 #include "TopologyObject.h"
 
@@ -423,49 +424,38 @@ inline bool parseTopologySnapshotFromJson(JsonObjectConst root, TopologySnapshot
 
 namespace topology_json_detail {
 
-inline bool appendChunk(String& output, const char* chunk) {
-  if (output.concat(chunk)) {
+// Use the same encoding for measurement and output. A cached topology can
+// retain the String allocation for its entire lifetime.
+struct Writer {
+  String* output = nullptr;
+  size_t bytes = 0;
+
+  bool append(const char* chunk) {
+    if (output) return output->concat(chunk);
+    bytes += std::strlen(chunk);
     return true;
   }
-  output = "";
-  return false;
-}
 
-inline bool appendChunk(String& output, const String& chunk) {
-  if (output.concat(chunk)) {
+  template <typename T>
+  bool number(T value) {
+    const String encoded(value);
+    if (!encoded.length()) return false;
+    if (output) return output->concat(encoded);
+    bytes += encoded.length();
     return true;
   }
-  output = "";
-  return false;
-}
+};
 
-template <typename T>
-inline bool appendNumber(String& output, T value) {
-  const String encoded(value);
-  if (encoded.length() == 0) {
-    output = "";
-    return false;
-  }
-  return appendChunk(output, encoded);
-}
-
-}  // namespace topology_json_detail
-
-inline bool serializeTopologySnapshotToJson(const TopologySnapshot& snapshot, String& output) {
-  output = "";
-  if (!output.reserve(16384)) {
-    return false;
-  }
-
+inline bool writeSnapshot(const TopologySnapshot& snapshot, Writer& writer) {
 #define TOPOLOGY_JSON_APPEND(value)                                \
   do {                                                             \
-    if (!topology_json_detail::appendChunk(output, value)) {       \
+    if (!writer.append(value)) {                                   \
       return false;                                                \
     }                                                              \
   } while (false)
 #define TOPOLOGY_JSON_APPEND_NUMBER(value)                         \
   do {                                                             \
-    if (!topology_json_detail::appendNumber(output, value)) {      \
+    if (!writer.number(value)) {                                   \
       return false;                                                \
     }                                                              \
   } while (false)
@@ -619,6 +609,21 @@ inline bool serializeTopologySnapshotToJson(const TopologySnapshot& snapshot, St
 #undef TOPOLOGY_JSON_APPEND_NUMBER
 #undef TOPOLOGY_JSON_APPEND
 
+  return true;
+}
+
+}  // namespace topology_json_detail
+
+inline bool serializeTopologySnapshotToJson(const TopologySnapshot& snapshot, String& output) {
+  output = "";
+  topology_json_detail::Writer measure;
+  if (!topology_json_detail::writeSnapshot(snapshot, measure) || !output.reserve(measure.bytes))
+    return false;
+  topology_json_detail::Writer writer{&output};
+  if (!topology_json_detail::writeSnapshot(snapshot, writer) || output.length() != measure.bytes) {
+    output = "";
+    return false;
+  }
   return true;
 }
 

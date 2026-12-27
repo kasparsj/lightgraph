@@ -164,9 +164,68 @@ void checkLazyAdmissionRecovery() {
     CHECK_EQ(state.drawing().layerColor(0).get(), 0u);
 }
 
+void checkSavedLineImport() {
+    // Boot creates the default graph before preparing a second graph for import.
+    Line boot(488);
+    // Use persisted IDs independently of the current exporter. The intermediate
+    // intersection and shuffled order must not affect endpoint selection.
+    TopologySnapshot saved;
+    saved.pixelCount = 488;
+    saved.intersections = {{3, 3, 127, -1, GROUP1}, {1, 2, 0, -1, GROUP1},
+                           {0, 2, 487, -1, GROUP1}};
+    saved.connections = {{0, 1, GROUP1, 0}, {0, 3, GROUP1, 359}, {1, 3, GROUP1, 126}};
+    const auto internal = TopologyPortType::Internal;
+    saved.ports = {{0, 0, 0, internal, false, GROUP1, {}, 0},
+                   {1, 1, 0, internal, true, GROUP1, {}, 0},
+                   {13, 0, 1, internal, false, GROUP1, {}, 0},
+                   {14, 3, 0, internal, true, GROUP1, {}, 0},
+                   {15, 1, 1, internal, false, GROUP1, {}, 0},
+                   {16, 3, 1, internal, true, GROUP1, {}, 0}};
+
+    Line candidate(488);
+    CHECK(candidate.importSnapshot(saved));
+    const auto* intermediate = candidate.findIntersectionById(3);
+    CHECK(intermediate && intermediate->topPixel == 127);
+    RuntimeState state(candidate);
+    CHECK(state.ready());
+    auto& drawing = state.drawing();
+    DrawingScene scene;
+    scene.shapes[0] = band(0.5f, 0.25f, 90.0f);
+    scene.shapeCount = 1;
+    CHECK_EQ(drawing.replaceScene(scene), DrawingResult::Applied);
+    CHECK_EQ(drawing.setEnabled(true), DrawingResult::Applied);
+    CHECK(drawing.status().supported);
+    CHECK_EQ(drawing.layerColor(244).get(), 0xFF0000u);
+    CHECK_EQ(drawing.layerColor(0).get(), 0u);
+    CHECK_EQ(drawing.layerColor(487).get(), 0u);
+
+    // A surviving intermediate node cannot take the missing start's place.
+    TopologySnapshot missing;
+    missing.pixelCount = 488;
+    missing.intersections = {saved.intersections[0], saved.intersections[2]};
+    Line invalid(488);
+    CHECK(invalid.importSnapshot(missing));
+    RuntimeState invalidState(invalid);
+    CHECK_EQ(invalidState.drawing().replaceScene(scene), DrawingResult::Unsupported);
+    CHECK(!invalidState.drawing().status().supported);
+}
+
+void checkLineIdWrap() {
+    const auto previous = Intersection::nextId;
+    Intersection::nextId = 255;
+    Line line(488);
+    CHECK_EQ(line.inter[0][0]->id, 0);
+    CHECK_EQ(line.inter[0][1]->id, 1);
+    auto* extra = line.addIntersection(new Intersection(2, 127, -1, GROUP1));
+    CHECK(extra && extra->id == 2);
+    Intersection::nextId = previous;
+}
+
 } // namespace
 
 int main() {
+    checkSavedLineImport();
+    checkLineIdWrap();
     {
         Heptagon919 object;
         exerciseDrawing(object, false);

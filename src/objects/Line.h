@@ -45,8 +45,9 @@ class Line : public TopologyObject {
     
     uint16_t mirrorPixels[2];
     uint16_t geometryPixelCount_ = 0;
-    uint8_t geometryStartId_ = 0;
-    uint8_t geometryEndId_ = 0;
+    // Snapshot IDs are local to the topology. Preserve the original boot order.
+    static constexpr uint8_t geometryEndId_ = 0;
+    static constexpr uint8_t geometryStartId_ = 1;
 
 };
 
